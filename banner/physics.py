@@ -58,10 +58,3 @@ def bodies(phase):
         f = u - np.floor(u)
         out.append(_PATH[i0] * (1 - f) + _PATH[(i0 + 1) % n] * f)
     return np.array(out)
-
-
-def curve():
-    global _PATH
-    if _PATH is None:
-        _PATH = orbit()
-    return _PATH

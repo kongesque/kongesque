@@ -1,10 +1,9 @@
 """
 kit.py — palette, glyphs and print finishing for the banner.
 
-Ground and ink come from kongesque.com (#151716 / #E6E4DF). The teal is the
-site's accent (#2B9EA8), which sits close to the OIII emission line; rust stands
-in for H-alpha. That pairing is the narrowband "HOO" palette astronomers use,
-so the colour is borrowed from observation, not from a gradient preset.
+The teal sits close to the OIII emission line and rust stands in for H-alpha:
+the narrowband "HOO" palette astronomers use, so the colour is borrowed from
+observation, not from a gradient preset. Bone white is for stars and dense ink.
 """
 from __future__ import annotations
 
@@ -21,7 +20,7 @@ def hexrgb(h):
     return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255.0
 
 
-GROUND = hexrgb("#0F1110")   # a shade deeper than the site's #151716
+GROUND = hexrgb("#0F1110")
 BONE = hexrgb("#E6E4DF")
 TEAL = hexrgb("#2B9EA8")
 RUST = hexrgb("#B5462A")
@@ -48,7 +47,7 @@ def load_font(size):
 RAMP = " \u00b7:;=+*x%#&@"     # density ramp; re-sorted by measured ink coverage
 STROKES = "-/|\\"             # 0, 45, 90, 135 degrees
 STARS = "\u00b7+*"
-NUMERALS = "0123456789.+-[],"   # the number tables
+NUMERALS = "0123456789.+-[],"   # the tensor
 
 
 class Atlas:

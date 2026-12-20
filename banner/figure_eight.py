@@ -8,9 +8,8 @@ on a rigid monospace grid: each character cell picks a glyph by ink density,
 or a stroke (- / | \\) where the light has a strong directed edge. The bodies
 show up only as what they do: arcs of glyphs bending round three silent voids.
 
+    python figure_eight.py gif             # -> ../assets/figure-eight.gif
     python figure_eight.py still 0 0.5     # stills at loop phases -> out/
-    python figure_eight.py frames          # 80 frames -> frames/
-    python figure_eight.py gif             # frames -> ../assets/figure-eight.gif
 
 The loop is exact: after a third of a period the configuration repeats with
 the bodies relabelled, so the last frame flows into the first. Deterministic:
@@ -23,7 +22,6 @@ import shutil
 import subprocess
 import sys
 import numpy as np
-from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
 import kit
@@ -47,13 +45,12 @@ P = dict(
     # type
     cell=(7, 13),         # character cell, pixels
     font_px=11.5,
-    gain=1.08, gamma=1.0, # light -> ink density
+    gain=1.08,            # light -> ink density
     haze=0.8,             # broad glow around the river, set as sparse glyphs
     edge_coh=0.6,         # stroke glyphs need a coherent...
     edge_mag=0.45,        # ...and strong edge
-    numerals=0.32,        # above this density a cell shows the number table
+    numerals=0.32,        # above this density a cell shows the tensor
     min_token=5,          # shortest number (in characters) allowed on screen
-    table="gpt2",         # which table: "gpt2" (LLM weights) or "ephemeris" (the orbit)
     dots=0.05,            # below this, haze thins into scattered single dots
     highlight=0.65,       # numerals brighter than this warm toward bone
     corner=16,            # rounded corners, px; transparent outside (GitHub strips CSS)
@@ -62,7 +59,7 @@ P = dict(
     frames=80,            # 8 s at 10 fps: glyphs change in steps anyway, and
     fps=10,               # half the frames keeps the GIF near 1 MB for a fast load
     seed=1729,
-    signature="kongesque", sig_ink=1.0,   # set on the grid, bottom right
+    signature="kongesque",                # set on the grid, bottom right
 )
 
 
@@ -183,44 +180,32 @@ def place(phase):
     return m @ R.T
 
 
-# ---------------------------------------------------------------- the table
-def ephemeris_rows(n=240):
-    """The orbit's own ephemeris: t, then x, y of each body (G = m = 1 units).
-    A third of a period is enough; after that the bodies have swapped places."""
-    rows = []
-    for i in range(n):
-        ph = i / n
-        t = ph * physics.T_PERIOD / 3
-        rows.append(f"{t:6.4f}  " + "  ".join(f"{v:+.5f}" for v in physics.bodies(ph).ravel()))
-    return rows
-
-
+# ---------------------------------------------------------------- the tensor
 def weight_rows(per_line=8):
     """Real weights of a language model, printed the way PyTorch prints a tensor:
-    the first rows of GPT-2's first attention projection (see fetch_weights.py)."""
+    the first rows of GPT-2 small's first attention projection."""
     w = np.load(os.path.join(HERE, "data", "gpt2_h0_attn_c_attn.npy")).ravel()
     return ["[" + ", ".join(f"{x:7.4f}" for x in w[i:i + per_line]) + "],"
             for i in range(0, len(w) - per_line + 1, per_line)]
 
 
-def ephemeris_page(cols=288, rows=64):
-    """The table set on a character grid that lives in the source plane, behind
+def tensor_page(cols=288, rows=64):
+    """The tensor set on a character grid that lives in the source plane, behind
     the bodies. Blocks repeat across the page, each starting at a different row."""
-    eph = weight_rows() if P["table"] == "gpt2" else ephemeris_rows()
-    gutter = "   " if P["table"] == "gpt2" else "    "
+    w = weight_rows()
     lines = []
     for r in range(rows):
         line, b = "", 0
         while len(line) < cols:
-            line += eph[(r + b * 61) % len(eph)] + gutter
+            line += w[(r + b * 61) % len(w)] + "   "
             b += 1
         lines.append(line[:cols])
     return np.array([list(l) for l in lines])
 
 
 def whole_numbers(table, v, space, thr, min_len=2):
-    """Which cells show the table. A number is shown whole or not at all:
-    each run of table characters along a row is accepted only if its mean
+    """Which cells show the tensor. A number is shown whole or not at all:
+    each run of tensor characters along a row is accepted only if its mean
     density clears the threshold and it doesn't run off the frame. Gaps
     between accepted numbers stay blank, so the table keeps its columns."""
     rows, cols = v.shape
@@ -261,8 +246,8 @@ class Renderer:
         self.vig = kit.vignette(power=1.8, strength=0.62)
         self.mask = kit.rounded_mask(P["corner"]) if P["corner"] else None
         self.grain = kit.grain(seed=P["seed"], strength=P["grain"]) if P["grain"] else None
-        # the table, as atlas indices, and the centre of every cell in orbit units
-        page = ephemeris_page()
+        # the tensor, as atlas indices, and the centre of every cell in orbit units
+        page = tensor_page()
         self.page = np.vectorize(self.atlas.index.get)(page)
         self.oy, self.ox = (H - rows * ch) // 2, (W - cols * cw) // 2
         jj, ii = np.meshgrid(np.arange(cols), np.arange(rows))
@@ -270,8 +255,8 @@ class Renderer:
         self.cty = -(self.oy + (ii + 0.5) * ch - P["cy"]) / P["ppu"]
 
     def numerals(self, masses):
-        """Which character of the table the bent light reaches each cell from.
-        Undeflected, cell (i, j) reads table cell (i, j); near a body the rows
+        """Which character of the tensor the bent light reaches each cell from.
+        Undeflected, cell (i, j) reads page cell (i, j); near a body the rows
         stretch, repeat and curve, but every glyph stays on the grid."""
         cw, ch = P["cell"]
         bx, by, _ = deflect(self.ctx, self.cty, masses)
@@ -297,7 +282,7 @@ class Renderer:
         C = kit.cell_mean(light + s["z"][..., None] * hz * P["haze"], cw, ch)
         hue = C / (C.mean(-1, keepdims=True) + 1e-5)
         hue = hue / np.maximum(hue.max(-1, keepdims=True), 1)
-        v = np.clip(L * P["gain"], 0, 1.4) ** P["gamma"] + self.jit
+        v = np.clip(L * P["gain"], 0, 1.4) + self.jit
         v = v * (1 - kit.cell_mean(dark, cw, ch))
         # thin haze: below `dots` a cell is a single dot or nothing, with a
         # fixed per-cell threshold, so faint light scatters instead of tiling
@@ -316,11 +301,10 @@ class Renderer:
         use = (coh > P["edge_coh"]) & (np.sqrt(T) > P["edge_mag"]) & (v > 0.12) & (v < 0.55)
         idx = np.where(use, A.strokes[np.round(stroke / 45).astype(int) % 4], idx)
 
-        num = np.zeros(v.shape, bool)
-        if P["numerals"] is not None:
-            table = self.numerals(masses)
-            num, blank = whole_numbers(table, v, A.space, P["numerals"], P["min_token"])
-            idx = np.where(num, table, np.where(blank, A.space, idx))
+        # ---- the tensor, through the lens, in whole numbers only
+        table = self.numerals(masses)
+        num, blank = whole_numbers(table, v, A.space, P["numerals"], P["min_token"])
+        idx = np.where(num, table, np.where(blank, A.space, idx))
 
         ink = 0.24 + 0.95 * np.clip(v, 0, 1.3) ** 1.15
         ink = np.where(idx == A.space, 0, ink)
@@ -342,7 +326,7 @@ class Renderer:
             r, c0 = rows - 2, cols - 3 - len(P["signature"])
             for j, c in enumerate(P["signature"]):
                 idx[r, c0 + j] = A.index[c]
-                col[r, c0 + j] = kit.ASH * P["sig_ink"]
+                col[r, c0 + j] = kit.ASH
 
         # ---- set the type, then analog finishing
         img = kit.compose(kit.GROUND, [kit.set_type(A, idx, col.astype(np.float32))])
@@ -384,19 +368,11 @@ def render_frames():
 def encode_gif(frames_dir, out):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     frames = sorted(os.path.join(frames_dir, f) for f in os.listdir(frames_dir) if f.endswith(".png"))
-    if shutil.which("gifski"):
-        subprocess.run(["gifski", "--fps", str(P["fps"]), "--quality", "70",
-                        "--motion-quality", "50", "--lossy-quality", "50",
-                        "-o", out, *frames], check=True)
-    else:
-        print("gifski not found; falling back to ffmpeg (larger file)")
-        pal = os.path.join(frames_dir, "palette.png")
-        src = os.path.join(frames_dir, "f%04d.png")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(P["fps"]), "-i", src,
-                        "-vf", "palettegen=max_colors=96:stats_mode=full", pal], check=True)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(P["fps"]), "-i", src,
-                        "-i", pal, "-lavfi", "paletteuse=dither=none:diff_mode=rectangle",
-                        "-loop", "0", out], check=True)
+    if not shutil.which("gifski"):
+        raise SystemExit("gifski not found: https://gif.ski")
+    subprocess.run(["gifski", "--fps", str(P["fps"]), "--quality", "70",
+                    "--motion-quality", "50", "--lossy-quality", "50",
+                    "-o", out, *frames], check=True)
     print(f"{out}  {os.path.getsize(out) / 1e6:.2f} MB")
 
 
@@ -407,8 +383,6 @@ def main():
         os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
         for ph in [float(x) for x in sys.argv[2:]] or [0.0]:
             kit.save(r.frame(ph), os.path.join(HERE, "out", f"still_{ph:.3f}.png"), r.mask)
-    elif cmd == "frames":
-        render_frames()
     elif cmd == "gif":
         encode_gif(render_frames(), os.path.join(HERE, "..", "assets", "figure-eight.gif"))
     else:
