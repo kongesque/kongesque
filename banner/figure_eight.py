@@ -60,6 +60,7 @@ P = dict(
     fps=10,               # half the frames keeps the GIF near 1 MB for a fast load
     seed=1729,
     signature="kongesque",                # set on the grid, bottom right
+    sig_ink=0.45,                         # its brightness, as a share of bone white
 )
 
 
@@ -320,19 +321,24 @@ class Renderer:
         idx = np.where(is_star, star, idx)
         col = np.where(is_star[..., None], kit.BONE * np.clip(0.35 + st * 0.5, 0, 1.1)[..., None], col)
 
-        # ---- signature, on the grid like everything else
+        # ---- signature, on the grid like everything else, with a clear cell
+        # around it so no haze glyph touches it
+        sig = np.full(v.shape, A.space)
         if P["signature"]:
             rows, cols = v.shape
             r, c0 = rows - 2, cols - 3 - len(P["signature"])
+            idx[r - 1:r + 2, c0 - 1:c0 + len(P["signature"]) + 1] = A.space
             for j, c in enumerate(P["signature"]):
-                idx[r, c0 + j] = A.index[c]
-                col[r, c0 + j] = kit.ASH
+                sig[r, c0 + j] = A.index[c]
 
         # ---- set the type, then analog finishing
         img = kit.compose(kit.GROUND, [kit.set_type(A, idx, col.astype(np.float32))])
         img = kit.halation(img, radius=5, strength=0.12)
         img = img * self.vig[..., None] + kit.GROUND * (1 - self.vig[..., None]) * 0.6
-        return kit.compose(np.zeros(3, np.float32), [img], self.grain)
+        # the signature goes on after the vignette, which would otherwise dim the
+        # corner it sits in to almost nothing
+        sig_ink = np.broadcast_to(kit.BONE * P["sig_ink"], (*v.shape, 3)).astype(np.float32)
+        return kit.compose(np.zeros(3, np.float32), [img, kit.set_type(A, sig, sig_ink)], self.grain)
 
 
 # ---------------------------------------------------------------- cli
