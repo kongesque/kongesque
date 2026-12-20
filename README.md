@@ -13,7 +13,3 @@
 \> more at [kongesque.com](https://www.kongesque.com)
 
 </samp>
-
-<br>
-
-<sub><samp>the banner: three bodies on the figure-eight orbit, seen only by how they bend the light behind them. the numbers are real gpt-2 weights. <a href="./banner">source</a></samp></sub>

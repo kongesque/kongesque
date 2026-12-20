@@ -44,7 +44,12 @@ still one character per cell.
 - **Composition.** The barycentre sits right of centre. The river has a long tail to
   the left, fades before the right edge, and leaves dark negative space above and below.
 - **Loop.** After a third of a period the configuration repeats with the bodies
-  relabelled, so the last frame flows into the first exactly: 160 frames, 8 s.
+  relabelled, so the last frame flows into the first exactly: 80 frames, 8 s.
+- **Weight.** 10 fps, not 20: glyphs change in discrete steps, so the extra frames
+  added bytes, not smoothness. The GIF is about 1 MB, so it loads fast on GitHub.
+- **Rounded corners.** GitHub strips CSS from READMEs, so the corners (16 px) are
+  baked into the GIF as transparent pixels and show the page behind in both light
+  and dark mode. GIF transparency is on or off, so the curve has no antialiasing.
 
 ## The weights
 
@@ -67,7 +72,7 @@ pip install -r requirements.txt
 python figure_eight.py gif
 ```
 
-This writes `frames/` and then `../assets/figure-eight.gif` (1152 × 432, 20 fps, about 3.2 MB).
+This writes `frames/` and then `../assets/figure-eight.gif` (1152 × 432, 10 fps, about 1 MB).
 It needs JetBrains Mono (set `BANNER_FONT=/path/to/font.ttf` if it isn't found) and
 [gifski](https://gif.ski) for the small file size; without gifski it falls back to
 ffmpeg and the file is larger. `python figure_eight.py still 0 0.5` renders single frames.

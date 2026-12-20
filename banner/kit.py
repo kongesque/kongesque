@@ -131,5 +131,19 @@ def to_u8(img):
     return (np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
-def save(img, path):
-    Image.fromarray(to_u8(img)).save(path)
+def rounded_mask(radius):
+    """Opaque inside a rectangle with rounded corners, transparent outside. GIF
+    transparency is on/off, so the test is per pixel centre (no antialiasing)."""
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32) + 0.5
+    cx = np.clip(xx, radius, W - radius)
+    cy = np.clip(yy, radius, H - radius)
+    return (xx - cx) ** 2 + (yy - cy) ** 2 <= radius ** 2
+
+
+def save(img, path, mask=None):
+    rgb = to_u8(img)
+    if mask is None:
+        Image.fromarray(rgb).save(path)
+    else:
+        a = (mask * 255).astype(np.uint8)
+        Image.fromarray(np.dstack([rgb, a]), "RGBA").save(path)

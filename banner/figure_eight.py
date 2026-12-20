@@ -9,7 +9,7 @@ or a stroke (- / | \\) where the light has a strong directed edge. The bodies
 show up only as what they do: arcs of glyphs bending round three silent voids.
 
     python figure_eight.py still 0 0.5     # stills at loop phases -> out/
-    python figure_eight.py frames          # 160 frames -> frames/
+    python figure_eight.py frames          # 80 frames -> frames/
     python figure_eight.py gif             # frames -> ../assets/figure-eight.gif
 
 The loop is exact: after a third of a period the configuration repeats with
@@ -56,9 +56,11 @@ P = dict(
     table="gpt2",         # which table: "gpt2" (LLM weights) or "ephemeris" (the orbit)
     dots=0.05,            # below this, haze thins into scattered single dots
     highlight=0.65,       # numerals brighter than this warm toward bone
+    corner=16,            # rounded corners, px; transparent outside (GitHub strips CSS)
+    grain=0.028,          # static film grain (0 = none; grain costs GIF bytes)
     # output
-    frames=160,
-    fps=20,
+    frames=80,            # 8 s at 10 fps: glyphs change in steps anyway, and
+    fps=10,               # half the frames keeps the GIF near 1 MB for a fast load
     seed=1729,
     signature="kongesque", sig_ink=1.0,   # set on the grid, bottom right
 )
@@ -257,7 +259,8 @@ class Renderer:
         self.jit = (np.random.default_rng(3).random((rows, cols)) - 0.5) * 0.06
         self.rnd = np.random.default_rng(5).random((rows, cols))
         self.vig = kit.vignette(power=1.8, strength=0.62)
-        self.grain = kit.grain(seed=P["seed"], strength=0.028)
+        self.mask = kit.rounded_mask(P["corner"]) if P["corner"] else None
+        self.grain = kit.grain(seed=P["seed"], strength=P["grain"]) if P["grain"] else None
         # the table, as atlas indices, and the centre of every cell in orbit units
         page = ephemeris_page()
         self.page = np.vectorize(self.atlas.index.get)(page)
@@ -359,7 +362,7 @@ def _init_worker():
 
 def _render_one(args):
     i, n, d = args
-    kit.save(_R.frame(i / n), os.path.join(d, f"f{i:04d}.png"))
+    kit.save(_R.frame(i / n), os.path.join(d, f"f{i:04d}.png"), _R.mask)
     return i
 
 
@@ -382,8 +385,8 @@ def encode_gif(frames_dir, out):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     frames = sorted(os.path.join(frames_dir, f) for f in os.listdir(frames_dir) if f.endswith(".png"))
     if shutil.which("gifski"):
-        subprocess.run(["gifski", "--fps", str(P["fps"]), "--quality", "90",
-                        "--motion-quality", "70", "--lossy-quality", "70",
+        subprocess.run(["gifski", "--fps", str(P["fps"]), "--quality", "70",
+                        "--motion-quality", "50", "--lossy-quality", "50",
                         "-o", out, *frames], check=True)
     else:
         print("gifski not found; falling back to ffmpeg (larger file)")
@@ -403,7 +406,7 @@ def main():
         r = Renderer()
         os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
         for ph in [float(x) for x in sys.argv[2:]] or [0.0]:
-            kit.save(r.frame(ph), os.path.join(HERE, "out", f"still_{ph:.3f}.png"))
+            kit.save(r.frame(ph), os.path.join(HERE, "out", f"still_{ph:.3f}.png"), r.mask)
     elif cmd == "frames":
         render_frames()
     elif cmd == "gif":
