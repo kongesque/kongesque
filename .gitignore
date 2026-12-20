@@ -1,0 +1,4 @@
+banner/frames/
+banner/out/
+__pycache__/
+.venv/
