@@ -60,7 +60,7 @@ P = dict(
     fps=10,               # half the frames keeps the GIF near 1 MB for a fast load
     seed=1729,
     signature="kongesque",                # set on the grid, bottom right
-    sig_ink=0.45,                         # its brightness, as a share of bone white
+    sig_ink=0.36,                         # its brightness, as a share of bone white
 )
 
 
